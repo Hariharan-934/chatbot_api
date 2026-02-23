@@ -855,11 +855,12 @@ def search_history(
 async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
     user = get_current_user(request)
     conversation_id = get_conversation_for_user(user["id"], payload.conversation_id)
+    hf_api_key = os.getenv("HF_API_KEY", HF_API_KEY).strip()
 
-    if not HF_API_KEY:
+    if not hf_api_key:
         raise HTTPException(
             status_code=500,
-            detail="HF_API_KEY is missing. Add it to pro1/ai_chatbot/.env",
+            detail="HF_API_KEY is missing. Set it in Railway Variables or in a .env file next to main.py.",
         )
 
     with get_db() as conn:
@@ -880,7 +881,7 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
     ]
 
     headers = {
-        "Authorization": f"Bearer {HF_API_KEY}",
+        "Authorization": f"Bearer {hf_api_key}",
         "Content-Type": "application/json",
     }
     body = {
