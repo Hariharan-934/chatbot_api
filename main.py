@@ -3,6 +3,7 @@ import os
 import secrets
 import sqlite3
 import time
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -29,7 +30,16 @@ SYSTEM_PROMPT = os.getenv(
 COOKIE_NAME = "chatbot_session"
 DB_PATH = BASE_DIR / "chatbot.db"
 
-app = FastAPI(title="AI Chatbot")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    ensure_default_admin()
+    ensure_conversation_backfill()
+    yield
+
+
+app = FastAPI(title="AI Chatbot", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -333,13 +343,6 @@ def normalize_credentials(payload: Credentials) -> tuple[str, str]:
         raise HTTPException(status_code=400, detail="Password must be at most 128 characters")
 
     return username, password
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    init_db()
-    ensure_default_admin()
-    ensure_conversation_backfill()
 
 
 @app.get("/", response_class=HTMLResponse)
